@@ -73,3 +73,19 @@ Jan v0.8.8, data folder C:\Users\darel\jan, settings.json (model-provider state)
 Steps: Settings -> Model Providers -> "+" -> Add Custom Provider (name Kindi, OpenAI-compatible, http://127.0.0.1:8094/v1,
 key none) -> Models "+" -> id olmo-3-7b-instruct / olmo-3-7b-think / molmo3-4b -> pencil on molmo3-4b -> Vision on -> Save.
 Server must serve the matching pack (olmo-3-7b-* or molmo3-4b) on 8094.
+
+## Added: Docker smoke test with Jan (16-17)
+
+Image `kindi:ai2` built from the feature branch (`docker build -f docker/Dockerfile .`, 4.0 GB; cu12 venv: Python 3.11,
+torch 2.6.0, cupy-cuda12x 13.6.0, Pillow 12.2.0, NVRTC 12.4), run with `--gpus all -p 127.0.0.1:8094:8093`, models in a
+Docker named volume (`kindi-ai2-data:/data`), `KINDI_MODEL=` the GGUF (entry point builds the pack in the container).
+
+| file | what it shows |
+|---|---|
+| 16_jan_docker_molmo3_chart.png | Jan -> container (molmo3-4b): chart + question -> "Pears 15 highest / Oranges 7 lowest / 43 units" (189 tokens, 98 tok/s; prompt 1420 tokens, 0.59 s warm, 41.9 s first request) |
+| 17_jan_docker_olmo-3-7b-think.png | Jan -> container (olmo-3-7b-think): "3 workers 12 h -> 4 workers?" -> "Thought for 30s" + reasoning + "9 hours" (1923 tokens at 52.9 tok/s; prompt 244 tokens, 5.18 s first request) |
+
+Note: a Windows bind mount (-v C:/.../.models:/data/models) made the first image prefill take > 280 s: the dense engine
+memory-maps the GGUF and the TC decoder build reads it through Docker Desktop's 9p file sharing (CPU-bound page faults
+in dense_ref.t / qt, shown by a PYTHONFAULTHANDLER stack). With the GGUF in a Docker volume (Linux side) the same request
+takes 41.9 s cold and 0.59 s warm. Not a code defect; use a volume (or WSL path) for model files on Docker Desktop.
